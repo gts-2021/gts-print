@@ -294,6 +294,10 @@ export default {
           ? dateContent.slots
           : (dateContent && Array.isArray(dateContent.timeSlots) ? dateContent.timeSlots : []);
 
+        let dayActions = (dateContent && Array.isArray(dateContent.actions))
+          ? dateContent.actions
+          : undefined;
+
         calendarRange.push(
           {
             date: day.format(this.dateFormat),
@@ -304,6 +308,7 @@ export default {
             disabled: true,
             content,
             slots,
+            actions: dayActions,
             isEmpty,
             isToday,
             dayType,

@@ -9,6 +9,16 @@ Created By: BENGUERGOURA Oussama & HADJERSI Mohamed | 20/10/2024
 
 //add new section for new release 
 
+## [1.7.12]
+
+### Fixed
+
+* Display 3-dots action menu (`MenuIcon` and `ContextMenu`) in `CalendarTimeGrid` when `:displayTimes="true"` is enabled:
+  - Forwarded `contextMenuActions` and `@daySelected` from `PureCalendar.vue` to `CalendarTimeGrid.vue`.
+  - Rendered the 3-dots action button in each day heading (`.gts-time-grid-heading`) when global or per-day actions are provided, passing `(day, event)` to `action.onClick`, closing any other open menu, and elevating `z-index` while open.
+  - Forwarded per-day `actions` from `datesContent` entries in `CalendarComponent.vue`.
+  - Updated `CalendarExample.vue` and added unit tests in `CalendarTimeGrid.spec.js` and `CalendarComponent.spec.js`.
+
 ## [1.7.10]
 
 ### Changed

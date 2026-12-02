@@ -3,11 +3,26 @@
     @mouseleave="clearCursor" @scroll="clearCursor">
     <div class="gts-time-grid" :style="gridStyle">
       <div class="gts-time-grid-corner">{{ rangeLabel }}</div>
-      <div v-for="day in days" :key="`header-${day.date}`" class="gts-time-grid-heading"
-        :class="{ 'is-today': day.isToday }" :title="day.date">
-        <span>{{ day.name || day.day }}</span>
-        <strong>{{ day.number }}</strong>
-        <BadgeComponent v-if="day.dayType" :text="day.dayType" theme="gts-badge-primary" />
+      <div v-for="(day, index) in days" :key="`header-${day.date || index}`" class="gts-time-grid-heading"
+        :class="{ 'is-today': day.isToday, 'is-menu-open': isMenuOpen(day, index) }" :title="day.date">
+        <div class="gts-time-grid-heading-main">
+          <span>{{ day.name || day.day }}</span>
+          <strong>{{ day.number }}</strong>
+          <BadgeComponent v-if="day.dayType" :text="day.dayType" theme="gts-badge-primary" />
+        </div>
+        <div
+          v-if="hasActions(day)"
+          class="gts-print-calendar-content-actions-icon"
+          title="Actions"
+          @click.stop="toggleMenu(day, index, $event)"
+        >
+          <MenuIcon />
+          <ContextMenu
+            :ref="(el) => setContextMenuRef(getDayKey(day, index), el)"
+            className="gts-card-actions-menu"
+            :actions="getResolvedCellActions(day)"
+          />
+        </div>
       </div>
 
       <div class="gts-time-grid-hours">
@@ -67,21 +82,38 @@
 </template>
 
 <script>
+import MenuIcon from '@/assets/icons/MenuIcon.vue';
+import ContextMenu from '../contextmenu/ContextMenu.vue';
 import BadgeComponent from '../badge/BadgeComponent.vue';
 
 export default {
   name: 'CalendarTimeGrid',
-  components: { BadgeComponent },
+  emits: ['daySelected'],
+  components: { BadgeComponent, MenuIcon, ContextMenu },
   props: {
     calendarData: { type: Object, required: true },
+    contextMenuActions: { type: Array, required: false, default: () => [] },
     startTime: { type: Number, default: 0 },
     endTime: { type: Number, default: 23 },
     timeGridClass: { type: [String, Array, Object], default: '' },
     timeGridContentClass: { type: [String, Array, Object], default: '' },
     hourHeight: { type: Number, default: 64 },
   },
+  created() {
+    this.contextMenuRefs = {};
+  },
+  mounted() {
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.addEventListener('click', this.handleBodyClick);
+    }
+  },
+  beforeUnmount() {
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.removeEventListener('click', this.handleBodyClick);
+    }
+  },
   data() {
-    return { cursor: null };
+    return { cursor: null, openMenuKey: null };
   },
   computed: {
     days() { return this.calendarData.calendars?.[0] || []; },
@@ -104,6 +136,79 @@ export default {
     },
   },
   methods: {
+    getDayKey(day, index) {
+      return day && day.date !== undefined && day.date !== null ? day.date : index;
+    },
+    setContextMenuRef(key, el) {
+      if (!this.contextMenuRefs) {
+        this.contextMenuRefs = {};
+      }
+      if (el) {
+        this.contextMenuRefs[key] = el;
+      } else {
+        delete this.contextMenuRefs[key];
+      }
+    },
+    getCellActions(day) {
+      if (day && Array.isArray(day.actions) && day.actions.length > 0) {
+        return day.actions;
+      }
+      if (Array.isArray(this.contextMenuActions) && this.contextMenuActions.length > 0) {
+        return this.contextMenuActions;
+      }
+      return [];
+    },
+    hasActions(day) {
+      return this.getCellActions(day).length > 0;
+    },
+    getResolvedCellActions(day) {
+      return this.getCellActions(day).map((action) => ({
+        ...action,
+        onClick: (event) => {
+          if (typeof action.onClick === 'function') {
+            action.onClick(day, event);
+          }
+        },
+      }));
+    },
+    isMenuOpen(day, index) {
+      return this.openMenuKey === this.getDayKey(day, index);
+    },
+    handleBodyClick() {
+      this.openMenuKey = null;
+    },
+    closeAllMenus() {
+      if (this.contextMenuRefs) {
+        Object.values(this.contextMenuRefs).forEach((menu) => {
+          if (menu && menu.isShowMenu) {
+            menu.isShowMenu = false;
+          }
+        });
+      }
+      this.openMenuKey = null;
+    },
+    toggleMenu(day, index, event) {
+      if (event && event.stopPropagation) {
+        event.stopPropagation();
+      }
+      this.clearCursor();
+      this.$emit('daySelected', day);
+
+      const key = this.getDayKey(day, index);
+      if (this.contextMenuRefs) {
+        Object.entries(this.contextMenuRefs).forEach(([refKey, menu]) => {
+          if (refKey !== String(key) && menu && menu.isShowMenu) {
+            menu.isShowMenu = false;
+          }
+        });
+      }
+
+      const menu = this.contextMenuRefs && this.contextMenuRefs[key];
+      if (menu) {
+        menu.toggleMenu();
+        this.openMenuKey = menu.isShowMenu ? key : null;
+      }
+    },
     clearCursor() { this.cursor = null; },
     updateCursor(event, day) {
       if (!this.hours.length) return;
@@ -235,7 +340,13 @@ export default {
     },
   },
   watch: {
-    startTime: 'clearCursor', endTime: 'clearCursor', hourHeight: 'clearCursor', calendarData: 'clearCursor',
+    startTime: 'clearCursor',
+    endTime: 'clearCursor',
+    hourHeight: 'clearCursor',
+    calendarData() {
+      this.clearCursor();
+      this.closeAllMenus();
+    },
   },
 };
 </script>
@@ -273,13 +384,48 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
   gap: 8px;
   border-left: 1px solid var(--gts-time-border, $neutral-color-200);
   color: var(--gts-time-text, $neutral-color-500);
   font-size: 12px;
   strong { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 18px; }
   &.is-today { color: $primary-color-700; strong { background: $primary-color-100; } }
+  &.is-menu-open { z-index: 30; }
+
+  .gts-time-grid-heading-main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .gts-print-calendar-content-actions-icon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--gts-radius-sm, 5px);
+    transition: background-color 0.15s ease, color 0.15s ease;
+
+    &:hover {
+      background-color: var(--gts-calendar-action-hover-bg, #EEF2FF);
+    }
+
+    :deep(.gts-card-actions-menu) {
+      position: absolute;
+      top: calc(100% + 4px);
+      right: 0;
+      z-index: 100;
+      text-align: left;
+    }
+  }
 }
 .gts-time-grid-hours { position: sticky; left: 0; z-index: 2; background: var(--gts-time-background, $color-white); }
 .gts-time-grid-end { position: absolute; bottom: 0; right: 12px; font-size: 12px; color: var(--gts-time-text, $neutral-color-500); }

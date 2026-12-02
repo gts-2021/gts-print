@@ -247,4 +247,94 @@ describe('CalendarTimeGrid', () => {
     expect(content.exists()).toBe(true);
     expect(content.classes()).toContain('custom-content-class');
   });
+
+  it('does not render 3-dots action button when no actions are provided', () => {
+    const wrapper = mount(CalendarTimeGrid, {
+      props: { calendarData, startTime: 8, endTime: 18 },
+    });
+
+    expect(wrapper.findAll('.gts-print-calendar-content-actions-icon')).toHaveLength(0);
+  });
+
+  it('renders 3-dots action button per day, toggles ContextMenu, and passes day to action onClick', async () => {
+    const onEdit = jest.fn();
+    const onDelete = jest.fn();
+    const wrapper = mount(CalendarTimeGrid, {
+      props: {
+        calendarData,
+        startTime: 8,
+        endTime: 18,
+        contextMenuActions: [
+          { title: 'Edit Day', onClick: onEdit },
+          { title: 'Delete Events', onClick: onDelete },
+        ],
+      },
+    });
+
+    const actionIcons = wrapper.findAll('.gts-print-calendar-content-actions-icon');
+    expect(actionIcons).toHaveLength(2);
+    expect(wrapper.find('.gts-context-menu').exists()).toBe(false);
+
+    // Open first day menu
+    await actionIcons[0].trigger('click');
+    expect(wrapper.emitted('daySelected')).toBeTruthy();
+    expect(wrapper.emitted('daySelected')[0][0].date).toBe('22/10/2026');
+    expect(wrapper.findAll('.gts-context-menu')).toHaveLength(1);
+    expect(wrapper.findAll('.gts-time-grid-heading')[0].classes()).toContain('is-menu-open');
+
+    // Opening second day menu closes the first day menu
+    await actionIcons[1].trigger('click');
+    expect(wrapper.findAll('.gts-context-menu')).toHaveLength(1);
+    expect(wrapper.findAll('.gts-time-grid-heading')[0].classes()).not.toContain('is-menu-open');
+    expect(wrapper.findAll('.gts-time-grid-heading')[1].classes()).toContain('is-menu-open');
+
+    // Clicking an action invokes onClick with that day's data
+    const menuItems = wrapper.findAll('.gts-context-menu-item');
+    expect(menuItems).toHaveLength(2);
+    expect(menuItems[0].text()).toContain('Edit Day');
+    await menuItems[0].trigger('click');
+
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit.mock.calls[0][0].date).toBe('23/10/2026');
+  });
+
+  it('supports per-day actions overriding global contextMenuActions', async () => {
+    const perDayClick = jest.fn();
+    const globalClick = jest.fn();
+    const calendarDataWithDayActions = {
+      calendars: [[
+        {
+          date: '22/10/2026',
+          name: 'THU',
+          number: '22',
+          actions: [{ title: 'Custom Day Action', onClick: perDayClick }],
+        },
+        {
+          date: '23/10/2026',
+          name: 'FRI',
+          number: '23',
+        },
+      ]],
+    };
+
+    const wrapper = mount(CalendarTimeGrid, {
+      props: {
+        calendarData: calendarDataWithDayActions,
+        startTime: 8,
+        endTime: 18,
+        contextMenuActions: [{ title: 'Global Action', onClick: globalClick }],
+      },
+    });
+
+    const actionIcons = wrapper.findAll('.gts-print-calendar-content-actions-icon');
+    expect(actionIcons).toHaveLength(2);
+
+    await actionIcons[0].trigger('click');
+    const firstDayItems = wrapper.findAll('.gts-context-menu-item');
+    expect(firstDayItems).toHaveLength(1);
+    expect(firstDayItems[0].text()).toContain('Custom Day Action');
+    await firstDayItems[0].trigger('click');
+    expect(perDayClick).toHaveBeenCalledTimes(1);
+    expect(perDayClick.mock.calls[0][0].date).toBe('22/10/2026');
+  });
 });
