@@ -276,5 +276,59 @@ describe('CalendarComponent.vue', () => {
     expect(onEdit.mock.calls[0][0]).toBeDefined();
     expect(onEdit.mock.calls[0][0].date).toBeDefined();
   });
+
+  it('renders and triggers 3-dots action button in CalendarTimeGrid when displayTimes is true (Week and Day views)', async () => {
+    const onEdit = jest.fn();
+    const onDaySpecific = jest.fn();
+    const wrapper = mount(CalendarComponent, {
+      props: {
+        startingDate: '15/05/2026',
+        displayTimes: true,
+        startTime: 8,
+        endTime: 18,
+        datesContent: [
+          {
+            date: '15/05/2026',
+            actions: [{ title: 'Special Day Action', onClick: onDaySpecific }],
+          },
+        ],
+        actions: [
+          { title: 'Edit Event', onClick: onEdit },
+          { title: 'Delete Event' },
+        ],
+      },
+    });
+
+    // Switch to Week view with displayTimes=true
+    wrapper.vm.handleDisplayTypeSelected('Week');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('.gts-time-grid').exists()).toBe(true);
+    const weekActionIcons = wrapper.findAll('.gts-print-calendar-content-actions-icon');
+    expect(weekActionIcons).toHaveLength(7);
+
+    // Click first day's action button and trigger global action
+    await weekActionIcons[0].trigger('click');
+    expect(wrapper.find('.gts-context-menu').exists()).toBe(true);
+    await wrapper.find('.gts-context-menu-item').trigger('click');
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit.mock.calls[0][0].date).toBeDefined();
+
+    // Switch to Day view with displayTimes=true (15/05/2026 has per-day action)
+    wrapper.vm.handleDisplayTypeSelected('Day');
+    await wrapper.vm.$nextTick();
+
+    const dayActionIcons = wrapper.findAll('.gts-print-calendar-content-actions-icon');
+    expect(dayActionIcons).toHaveLength(1);
+
+    await dayActionIcons[0].trigger('click');
+    const dayMenuItems = wrapper.findAll('.gts-context-menu-item');
+    expect(dayMenuItems).toHaveLength(1);
+    expect(dayMenuItems[0].text()).toContain('Special Day Action');
+
+    await dayMenuItems[0].trigger('click');
+    expect(onDaySpecific).toHaveBeenCalledTimes(1);
+    expect(onDaySpecific.mock.calls[0][0].date).toBe('15/05/2026');
+  });
 });
 

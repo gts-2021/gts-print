@@ -19,11 +19,13 @@
     <CalendarTimeGrid
       v-if="showTimeGrid"
       :calendarData="calendarContentConfig.calendarData"
+      :contextMenuActions="contextMenuActions"
       :startTime="startTime"
       :endTime="endTime"
       :timeGridClass="timeGridClass"
       :timeGridContentClass="timeGridContentClass"
       :hourHeight="hourHeight"
+      @daySelected="selectDay"
     />
     <component
       v-else

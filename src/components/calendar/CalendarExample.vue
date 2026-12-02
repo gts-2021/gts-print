@@ -76,6 +76,7 @@
     <p>Lorsque des créneaux se chevauchent dans le même intervalle horaire, ils sont automatiquement disposés côte à côte en divisant la largeur disponible tout en conservant leur hauteur respective. Au survol (hover), le créneau sélectionné s'agrandit à environ 90% de la largeur pour visualiser facilement l'intégralité de son contenu.</p>
     <CalendarComponent ref="overlappingWeek" :displayTimes="true" :startTime="8" :endTime="18" :firstDayOfWeek="selectedFirstDay"
       timeGridClass="sector-time-grid" :hourHeight="120"
+      :actions="actions"
       :startingDate="todayDate" :datesContent="overlappingDemoContent" />
   </div>
 
